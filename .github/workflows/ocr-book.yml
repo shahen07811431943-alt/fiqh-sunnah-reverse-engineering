@@ -1,0 +1,50 @@
+name: Arabic PDF OCR
+
+on:
+  workflow_dispatch:
+    inputs:
+      pdf_path:
+        description: "PDF path in repository"
+        required: true
+        default: "001.pdf"
+      start_page:
+        description: "First page (1-based)"
+        required: true
+        default: "1"
+      end_page:
+        description: "Last page (inclusive; 0 means all pages)"
+        required: true
+        default: "20"
+
+permissions:
+  contents: read
+
+jobs:
+  ocr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OCR dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-ara poppler-utils
+          python -m pip install --upgrade pip
+          pip install pypdfium2 pytesseract pillow
+
+      - name: Extract Arabic text from PDF
+        run: |
+          python tools/ocr_pdf.py "${{ inputs.pdf_path }}" \
+            --start "${{ inputs.start_page }}" \
+            --end "${{ inputs.end_page }}" \
+            --output ocr-output
+
+      - name: Upload OCR text
+        uses: actions/upload-artifact@v4
+        with:
+          name: arabic-ocr-pages-${{ inputs.start_page }}-${{ inputs.end_page }}
+          path: ocr-output/
+          if-no-files-found: error
+          retention-days: 14
